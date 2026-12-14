@@ -1,0 +1,83 @@
+{
+  "_comment": "Entirely fictional data for a demo. No real customer, branch or bank data.",
+  "branches": {
+    "BR-PAR-01": {
+      "name": "Agence Paris Les Tilleuls",
+      "address": "18 rue des Tilleuls, 75011 Paris",
+      "phone": "01 00 00 00 11",
+      "hours": {
+        "lundi": "Fermé",
+        "mardi": "09:00-12:30 / 13:45-18:00",
+        "mercredi": "09:00-12:30 / 13:45-18:00",
+        "jeudi": "09:00-12:30 / 13:45-19:00",
+        "vendredi": "09:00-12:30 / 13:45-18:00",
+        "samedi": "09:00-12:30",
+        "dimanche": "Fermé"
+      }
+    },
+    "BR-LYO-01": {
+      "name": "Agence Lyon Les Glycines",
+      "address": "4 place des Glycines, 69003 Lyon",
+      "phone": "04 00 00 00 22",
+      "hours": {
+        "lundi": "13:30-18:00",
+        "mardi": "09:00-12:15 / 13:30-18:00",
+        "mercredi": "09:00-12:15 / 13:30-18:00",
+        "jeudi": "09:00-12:15 / 13:30-18:00",
+        "vendredi": "09:00-12:15 / 13:30-17:30",
+        "samedi": "Fermé",
+        "dimanche": "Fermé"
+      }
+    },
+    "BR-BDX-01": {
+      "name": "Agence Bordeaux Les Mimosas",
+      "address": "27 cours des Mimosas, 33000 Bordeaux",
+      "phone": "05 00 00 00 33",
+      "hours": {
+        "lundi": "Fermé",
+        "mardi": "08:45-12:30 / 14:00-18:00",
+        "mercredi": "08:45-12:30 / 14:00-18:00",
+        "jeudi": "08:45-12:30 / 14:00-18:00",
+        "vendredi": "08:45-12:30 / 14:00-18:00",
+        "samedi": "09:00-13:00",
+        "dimanche": "Fermé"
+      }
+    }
+  },
+  "customers": {
+    "C001": {
+      "display_name": "Camille Durand",
+      "branch_id": "BR-PAR-01",
+      "accounts": [
+        {"account_id": "ACC-001-1", "label": "Compte courant", "iban_masked": "FR76 **** **** **** **** ***4 143", "balance": 2450.30, "currency": "EUR"},
+        {"account_id": "ACC-001-2", "label": "Livret A", "iban_masked": "FR76 **** **** **** **** ***9 027", "balance": 8120.00, "currency": "EUR"}
+      ],
+      "cards": [
+        {"card_id": "CRD-001-A", "type": "Visa Premier", "last4": "4821", "status": "active"},
+        {"card_id": "CRD-001-B", "type": "Mastercard Standard", "last4": "7710", "status": "active"}
+      ]
+    },
+    "C002": {
+      "display_name": "Julien Moreau",
+      "branch_id": "BR-LYO-01",
+      "accounts": [
+        {"account_id": "ACC-002-1", "label": "Compte courant", "iban_masked": "FR76 **** **** **** **** ***1 588", "balance": 312.75, "currency": "EUR"}
+      ],
+      "cards": [
+        {"card_id": "CRD-002-A", "type": "Visa Classic", "last4": "5502", "status": "active"}
+      ]
+    },
+    "C003": {
+      "display_name": "Inès Lambert",
+      "branch_id": "BR-BDX-01",
+      "accounts": [
+        {"account_id": "ACC-003-1", "label": "Compte courant", "iban_masked": "FR76 **** **** **** **** ***6 310", "balance": 1189.40, "currency": "EUR"},
+        {"account_id": "ACC-003-2", "label": "Livret Développement Durable", "iban_masked": "FR76 **** **** **** **** ***2 774", "balance": 4300.00, "currency": "EUR"}
+      ],
+      "cards": [
+        {"card_id": "CRD-003-A", "type": "Visa Classic", "last4": "0067", "status": "locked"},
+        {"card_id": "CRD-003-B", "type": "Visa Premier", "last4": "3391", "status": "active"}
+      ]
+    }
+  }
+}
