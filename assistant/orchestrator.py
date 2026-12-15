@@ -101,7 +101,8 @@ class Orchestrator:
         trace["agent"], trace["tool_calls"] = decision.intent, result.tool_calls
         with _timed(trace, "output_guardrails"):
             # action_executed is always False here: writes only happen in confirm_pending().
-            verdict = check_output(result.answer, result.tool_results, action_executed=False)
+            verdict = check_output(result.answer, result.tool_results, action_executed=False,
+                                   agent=decision.intent)
         trace["output_guardrail"] = {"allowed": verdict.allowed, "category": verdict.category,
                                      "ungrounded_amounts": verdict.ungrounded_amounts}
         if not verdict.allowed:

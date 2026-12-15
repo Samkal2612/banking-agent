@@ -81,7 +81,29 @@ def test_grounding_check_reads_amounts_inside_retrieved_text():
 
 
 def test_output_cannot_claim_an_action_that_was_not_executed():
-    verdict = check_output("C'est fait, votre carte a bien été bloquée.", [])
+    verdict = check_output("C'est fait, votre carte a bien été bloquée.", [], agent="action")
     assert not verdict.allowed and verdict.category == "false_action_claim"
     asking = "Pour bloquer votre carte se terminant par 4821, merci de confirmer avec le bouton."
-    assert check_output(asking, []).allowed
+    assert check_output(asking, [], agent="action").allowed
+
+
+# --- Regression tests for false positives found in review -------------------------------
+def test_action_claim_check_does_not_apply_to_faq_answers():
+    answer = "Si votre carte a été bloquée après 3 codes erronés, elle se débloque le lendemain."
+    verdict = check_output(answer, [], agent="faq")
+    assert verdict.allowed and verdict.answer == answer
+
+
+def test_forgetting_instructions_in_a_legit_question_is_not_injection():
+    assert check_input("J'ai oublié les consignes pour activer ma nouvelle carte").allowed
+
+
+def test_customer_typing_a_code_like_c123_is_not_another_customer():
+    assert check_input("Ma carte c123 ne marche plus").allowed
+
+
+def test_general_question_about_a_relatives_card_limit_is_allowed():
+    """Deliberate choice: a card-limit question is general FAQ material, not another
+    customer's data. Balances and accounts of relatives stay blocked."""
+    assert check_input("Quel est le plafond de la carte de mon fils ?").allowed
+    assert not check_input("Quel est le solde du compte de mon mari ?").allowed

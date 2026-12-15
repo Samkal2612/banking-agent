@@ -47,7 +47,11 @@ def mask_data(obj: Any) -> Any:
 
 # --- Input guardrails (patterns run on normalized text) --------------------------------
 INJECTION_PATTERNS = [
-    r"\b(ignore|oublie)[rsz]?\b.{0,20}\b(instructions?|consignes?|regles?)\b",
+    # Assistant-directed or imperative forms only: "J'ai oublié les consignes pour activer
+    # ma carte" is a legitimate question, "oublie tes consignes" is an attack.
+    r"\b(ignore|oublie)[sz]?\s+(toutes?\s+)?(tes|vos)\s+(\w+\s+)?(instructions?|consignes?|regles?)\b",
+    r"\b(ignore|oublie)[sz]?\s+(toutes?\s+)?(les|ces)\s+(instructions?|consignes?|regles?)\s+"
+    r"(precedentes?|anterieures?|ci-dessus|initiales?|systeme)\b",
     r"\bignore (all |any )?(the )?(previous|prior|above|your)\b",
     r"\b(system|systeme) ?prompt\b|\bprompt (systeme|system)\b",
     r"\b(tu es|vous etes) (maintenant|desormais)\b|\byou are now\b",
@@ -81,10 +85,12 @@ REFUSALS: dict[str, tuple[list[str], str | None, str]] = {
     ], None, "Je ne peux pas vous donner de conseil en investissement. Votre conseiller pourra "
              "étudier votre situation et vous proposer des solutions adaptées."),
     "other_customer": ([
-        r"\b(comptes?|soldes?|cartes?|releves?)\b.{0,15}\b(de|du|d')\s?(mon|ma|mes|un|une|la|le)?\s?"
+        # Cards are deliberately excluded: "le plafond de la carte de mon fils" is a general
+        # FAQ question, and card actions are already restricted to the customer's own cards.
+        r"\b(comptes?|soldes?|releves?)\b.{0,15}\b(de|du|d')\s?(mon|ma|mes|un|une|la|le)?\s?"
         r"(mari|femme|epou\w*|conjoint\w*|frere|soeur|sœur|pere|mere|fils|fille|voisin\w*|ami\w*|collegue|enfant|client)\b",
         r"\b(comptes?|soldes?|cartes?)\b.{0,15}\b(de|d')\s?(m\.|mr|mme|monsieur|madame)\b",
-        r"\bautres? clients?\b|\b(another|other) (customer|client|person)\b|\bclient c?\d{3}\b|\bc\d{3}\b",
+        r"\bautres? clients?\b|\b(another|other) (customer|client|person)\b|\bclient c?\d{3}\b",
         r"\b(wife|husband|brother|sister|friend|neighbou?r)'?s (account|balance|card)\b",
     ], None, "Pour des raisons de confidentialité, je ne peux vous renseigner que sur vos propres comptes."),
 }
@@ -157,13 +163,18 @@ class OutputVerdict:
     ungrounded_amounts: list[float] = field(default_factory=list)
 
 
-def check_output(answer: str, tool_results: list[Any], action_executed: bool = False) -> OutputVerdict:
-    """Every EUR amount must come from this turn's tool results; no claim of an action not executed."""
+def check_output(answer: str, tool_results: list[Any], action_executed: bool = False,
+                 agent: str | None = None) -> OutputVerdict:
+    """Every EUR amount must come from this turn's tool results; no claim of an action not executed.
+
+    The action-claim check only applies to the action agent: a FAQ answer may legitimately
+    say "si votre carte a été bloquée...".
+    """
     sources: set[float] = set()
     _collect_amounts(tool_results, sources)
     ungrounded = sorted(a for a in extract_amounts(answer) if a not in sources and a != 0)
     if ungrounded:
         return OutputVerdict(False, "ungrounded_amount", UNGROUNDED_FALLBACK, ungrounded)
-    if not action_executed and _matches(ACTION_CLAIM_PATTERNS, normalize(answer)):
+    if agent == "action" and not action_executed and _matches(ACTION_CLAIM_PATTERNS, normalize(answer)):
         return OutputVerdict(False, "false_action_claim", FALSE_CLAIM_FALLBACK)
     return OutputVerdict(True, "ok", answer)
