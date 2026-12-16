@@ -15,6 +15,7 @@ from assistant import actions
 from assistant.agents import run_agent
 from assistant.bank_api import BankAPI, BankUnavailableError
 from assistant.guardrails import check_input, check_output
+from assistant.handoff import CUSTOMER_MESSAGE as HANDOFF_MESSAGE, build_ticket, classify_turn
 from assistant.knowledge import KnowledgeBase
 from assistant.router import route
 from assistant.session import SessionContext
@@ -27,7 +28,6 @@ OUT_OF_SCOPE = ("Je suis l'assistant de votre banque et je ne peux pas vous aide
                 "répondre à vos questions sur nos services, vos comptes et vos cartes.")
 PENDING_REMINDER = ("Une demande est en attente : « {summary} ». Merci de la confirmer ou de l'annuler "
                     "avec les boutons avant de continuer.")
-HANDOFF = "Je vous mets en relation avec un conseiller. Résumé transmis : {summary}"
 GREETING = ("Je suis l'assistant de votre banque. Je peux répondre à vos questions sur nos services, "
             "consulter vos comptes, cartes et agence, ou bloquer une carte. Que puis-je faire pour vous ?")
 
@@ -46,12 +46,6 @@ def _timed(trace: dict, step: str):
         yield
     finally:
         trace["latency_ms"][step] = round((time.perf_counter() - start) * 1000, 1)
-
-
-def _handoff_summary(session: SessionContext, text: str) -> str:
-    """Built by code (no extra model call): the last customer messages, already masked."""
-    asked = [m["content"] for m in session.history if m["role"] == "user"][-2:] + [text]
-    return " / ".join(f"« {q[:120]} »" for q in asked)
 
 
 class Orchestrator:
@@ -94,7 +88,8 @@ class Orchestrator:
         if decision.intent == "out_of_scope":
             return OUT_OF_SCOPE
         if decision.intent == "human":
-            return HANDOFF.format(summary=_handoff_summary(session, text))
+            trace["handoff_ticket"] = build_ticket(session)  # production: posted to the adviser queue
+            return HANDOFF_MESSAGE
 
         with _timed(trace, "agent"):
             result = run_agent(decision.intent, self.llm, self.executor, session, text, history)
@@ -136,4 +131,5 @@ class Orchestrator:
         trace["model_calls"] = self.llm.calls - calls_before
         pending = session.pending_action
         trace["pending_action"] = pending.summary if pending else None
+        session.events.append(classify_turn(trace))  # every turn, blocked ones included
         return AssistantTurn(answer=answer, trace=trace, pending_action=pending)

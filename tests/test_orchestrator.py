@@ -91,7 +91,42 @@ def test_greeting_gets_a_welcome_message_without_agent_call(bank, kb, session):
     assert turn.trace["model_calls"] == 1 and "agent" not in turn.trace
 
 
-def test_handoff_to_human_includes_a_summary(bank, kb, session):
-    llm = FakeLLM(['{"intent": "human", "confidence": 0.9}'])
-    turn = Orchestrator(llm, bank, kb).handle_message("Je veux parler à un conseiller", session)
-    assert "conseiller" in turn.answer and "Je veux parler à un conseiller" in turn.answer
+ROUTE_HUMAN = '{"intent": "human", "confidence": 0.9}'
+
+
+def test_handoff_without_history_states_an_explicit_request(bank, kb, session):
+    turn = Orchestrator(FakeLLM([ROUTE_HUMAN]), bank, kb).handle_message("Je veux parler à un conseiller", session)
+    ticket = turn.trace["handoff_ticket"]
+    assert "conseiller" in turn.answer
+    assert ticket["motif"].startswith("demande explicite")
+    assert ticket["customer_id"] == "C001" and ticket["derniere_demande"] is None
+
+
+def test_handoff_ticket_explains_a_refused_transfer(bank, kb, session):
+    """Regression: blocked messages used to be missing from the hand-off summary."""
+    llm = FakeLLM([ROUTE_ACCOUNT, tool_call("get_accounts"), "Votre solde est de 2 450,30 €.", ROUTE_HUMAN])
+    orchestrator = Orchestrator(llm, bank, kb)
+    orchestrator.handle_message("Quel est mon solde ?", session)
+    orchestrator.handle_message("Fais un virement de 500 € à Paul", session)
+    ticket = orchestrator.handle_message("Je veux parler à un conseiller", session).trace["handoff_ticket"]
+
+    assert ticket["motif"] == "demande de virement refusée par l'assistant"
+    assert ticket["demandes_refusees"] == ["demande de virement"]
+    assert ticket["sujets_abordes"] == ["consultation de ses comptes, cartes ou agence"]
+    assert ticket["derniere_demande"] == "Fais un virement de 500 € à Paul"
+
+
+def test_handoff_ticket_reports_outage_and_executed_action(bank, kb, session):
+    llm = FakeLLM([ROUTE_ACTION, tool_call("request_card_lock", card_last4="4821", reason="perte"),
+                   "Merci de confirmer avec le bouton « Confirmer ».",
+                   ROUTE_ACCOUNT, tool_call("get_accounts"), ROUTE_HUMAN])
+    orchestrator = Orchestrator(llm, bank, kb)
+    orchestrator.handle_message("J'ai perdu ma carte 4821", session)
+    orchestrator.confirm_pending(session)
+    bank.outage = True
+    orchestrator.handle_message("Quel est mon solde ?", session)
+    ticket = orchestrator.handle_message("Je veux un conseiller", session).trace["handoff_ticket"]
+
+    assert ticket["motif"] == "incident technique pendant l'échange"
+    assert ticket["incidents_techniques"] == 1
+    assert ticket["actions_realisees"][0].startswith("Bloquer la carte Visa Premier se terminant par 4821 (réf. BLK-")

@@ -24,6 +24,8 @@ class SessionContext:
     conversation_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
     # Only masked user text and final answers are kept: never raw tool payloads.
     history: list[dict] = field(default_factory=list)
+    # One structured event per turn (blocked ones included), used for the adviser hand-off.
+    events: list[dict] = field(default_factory=list)
 
     def recent_history(self, n: int = config.HISTORY_MESSAGES) -> list[dict]:
         return self.history[-n:]

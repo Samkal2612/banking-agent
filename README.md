@@ -51,6 +51,7 @@ flowchart LR
 | [assistant/tools.py](assistant/tools.py) | Tool schemas (no `customer_id`), executor with least privilege |
 | [assistant/actions.py](assistant/actions.py) | Pending actions, expiry, confirmation, idempotent execution |
 | [assistant/bank_api.py](assistant/bank_api.py) | Legacy core banking mock with audit log |
+| [assistant/handoff.py](assistant/handoff.py) | Structured adviser hand-off ticket built from per-turn events (no model call) |
 | [assistant/knowledge.py](assistant/knowledge.py) | Pure-Python BM25 retrieval over [data/faq.md](data/faq.md) |
 
 ### "Bloque ma carte": sequence
